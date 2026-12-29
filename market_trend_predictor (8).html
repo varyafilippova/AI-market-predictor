@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Предсказатель рыночной тенденции</title>
+<style>
+  :root{
+    --bg:#0b111c; --panel:#131b2b; --panel2:#1a2438; --line:#243250;
+    --text:#e6ecf7; --muted:#8b9ab5; --accent:#5b9cff; --green:#7ee787; --gold:#ffd166;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%; -webkit-text-size-adjust:100%}
+  body{overflow-x:hidden}
+  body{
+    margin:0;
+    background:radial-gradient(1100px 620px at 18% -12%, #17233d 0%, #0b111c 62%);
+    color:var(--text);
+    font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  }
+  header{padding:22px 22px 4px; max-width:1300px; margin:0 auto}
+  header h1{margin:0; font-size:20px; font-weight:650; letter-spacing:.2px}
+  header p{margin:5px 0 0; color:var(--muted); font-size:13px}
+  .wrap{
+    max-width:1300px; margin:0 auto; padding:14px 22px 40px;
+    display:grid; grid-template-columns:330px minmax(0,1fr); gap:16px; align-items:start;
+  }
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px}
+  .panel h2, .card-head h2{margin:0 0 8px; font-size:14px; font-weight:600}
+  .hint{margin:0 0 10px; color:var(--muted); font-size:12px}
+  .rows-head{
+    display:grid; grid-template-columns:1fr 1.35fr 28px; gap:6px;
+    font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px;
+    margin-bottom:5px; padding:0 2px;
+  }
+  .rows{display:flex; flex-direction:column; gap:6px; max-height:286px; overflow-y:auto; padding-right:4px}
+  .rows::-webkit-scrollbar{width:8px}
+  .rows::-webkit-scrollbar-thumb{background:#2a3a5c; border-radius:8px}
+  .row{display:grid; grid-template-columns:1fr 1.35fr 28px; gap:6px; align-items:center}
+  input, select{
+    background:#0e1626; border:1px solid var(--line); color:var(--text);
+    border-radius:8px; padding:6px 8px; font-size:13px; width:100%;
+    outline:none; font-family:inherit;
+  }
+  input:focus, select:focus{border-color:var(--accent); box-shadow:0 0 0 2px rgba(91,156,255,.15)}
+  input[type=number]{-moz-appearance:textfield; appearance:textfield}
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+  .del{
+    background:transparent; border:1px solid var(--line); color:var(--muted);
+    border-radius:8px; width:28px; height:30px; cursor:pointer; font-size:16px; line-height:1; padding:0;
+  }
+  .del:hover{color:#ff8b8b; border-color:#5b2b2b}
+  .row-actions{display:flex; gap:6px; margin:10px 0 4px; flex-wrap:wrap}
+  .btn{
+    background:var(--panel2); border:1px solid var(--line); color:var(--text);
+    border-radius:9px; padding:7px 11px; font-size:12.5px; cursor:pointer; font-family:inherit;
+  }
+  .btn:hover{background:#22314d}
+  .btn.primary{
+    width:100%; margin-top:10px; background:linear-gradient(180deg,#4d8cf5,#3568cf);
+    border-color:#3a72d8; font-weight:600; padding:10px;
+  }
+  .btn.primary:hover{filter:brightness(1.08)}
+  hr{border:none; border-top:1px solid var(--line); margin:12px 0}
+  .field{display:flex; flex-direction:column; gap:5px; margin-bottom:10px}
+  .field label{font-size:12px; color:var(--muted)}
+  .stats{margin-top:12px; display:flex; flex-direction:column; gap:8px}
+  .stat{
+    background:#0e1626; border:1px solid var(--line); border-radius:10px;
+    padding:8px 10px; display:flex; flex-direction:column; gap:2px;
+  }
+  .stat span{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px}
+  .stat b{font-size:14px; font-weight:600}
+  .stat i{font-style:normal; font-size:12px; color:var(--muted)}
+  .warn{color:var(--gold); font-size:12.5px}
+  .charts{display:flex; flex-direction:column; gap:16px; min-width:0}
+  .card-head{display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap}
+  .card-head .chip{font-size:11.5px; color:var(--muted)}
+  canvas{display:block; width:100%; border-radius:10px}
+  #cv3d{height:clamp(380px, calc(100vh - 230px), 660px); cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none}
+  #cv3d.dragging{cursor:grabbing}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; margin-top:9px; font-size:11.5px; color:var(--muted)}
+  .legend i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px}
+  @media (max-width:940px){
+    .wrap{grid-template-columns:minmax(0,1fr); padding:10px 12px calc(30px + env(safe-area-inset-bottom)); gap:12px}
+    header{padding:14px 12px 2px}
+    header h1{font-size:17px}
+    header p{font-size:12px}
+    .card{padding:12px; border-radius:12px}
+    .rows{max-height:190px}
+    #cv3d{height:clamp(330px, 58vh, 540px)}
+  }
+  @supports (height: 100dvh){
+    @media (max-width:940px){
+      #cv3d{height:clamp(330px, 58dvh, 540px)}
+    }
+  }
+  @media (max-width:940px), (pointer:coarse){
+    body{-webkit-tap-highlight-color:transparent}
+    input, select{font-size:16px; padding:9px 10px}
+    .btn{padding:11px 14px; font-size:13.5px}
+    .btn.primary{padding:13px}
+    .del{width:36px; height:38px; font-size:20px}
+    .rows-head, .row{grid-template-columns:1fr 1.3fr 36px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Предсказатель рыночной тенденции</h1>
+  <p>Введите цены за нужные дни — изменчивость рассчитается сама, а 3D-график покажет, как поведёт себя цена.</p>
+</header>
+
+<div class="wrap">
+  <aside class="card panel">
+    <h2>Наблюдения</h2>
+    <p class="hint">«День» — момент времени, «цена» — значение в этот момент. Минимум 2 точки.</p>
+    <div class="rows-head"><span>День</span><span>Цена, ₽</span><span></span></div>
+    <div class="rows" id="rows"></div>
+    <div class="row-actions">
+      <button class="btn" id="addRow" type="button">+ точка</button>
+      <button class="btn" id="clearBtn" type="button">Очистить</button>
+    </div>
+    <hr>
+    <div class="field">
+      <label for="horizon">Горизонт прогноза, дней</label>
+      <input id="horizon" type="number" inputmode="numeric" min="1" max="365" step="1" value="30">
+    </div>
+    <button class="btn primary" id="runBtn" type="button">Построить прогноз</button>
+    <div class="stats" id="stats"></div>
+  </aside>
+
+  <section class="charts">
+    <div class="card">
+      <div class="card-head">
+        <h2>Поверхность: цена × время × изменчивость</h2>
+        <span class="chip">потяните пальцем или мышью, чтобы вращать · нижняя плоскость — проекция</span>
+      </div>
+      <canvas id="cv3d"></canvas>
+      <div class="legend">
+        <span><i style="background:linear-gradient(90deg,#3b4cc0,#dddddd,#b40426)"></i>цвет = цена</span>
+        <span><i style="background:#ffffff"></i>белый пунктир — центральный сценарий (v = σ)</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ======================= DOM ======================= */
+  const $ = id => document.getElementById(id);
+  const cv3d = $('cv3d');
+  const rowsEl = $('rows'), statsEl = $('stats');
+  const horEl = $('horizon');
+
+  const state = { azim: -1.0, elev: 0.52, model: null };
+
+  /* ======================= helpers ======================= */
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const fmtNum = v => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : v.toFixed(1));
+
+  const fmtPrice = v => {
+    if (!isFinite(v)) return '—';
+    const a = Math.abs(v);
+    const d = a >= 1000 ? 0 : (a >= 10 ? 2 : 4);
+    return v.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
+  };
+
+  const fmtAxis = v => {
+    const a = Math.abs(v);
+    if (a >= 1000) return v.toLocaleString('ru-RU', { maximumFractionDigits: 0 });
+    if (a >= 10) return v.toFixed(1);
+    if (a >= 0.1) return v.toFixed(2);
+    return v.toFixed(3);
+  };
+
+  const fmtCompact = v => {
+    const a = Math.abs(v);
+    if (a >= 1e6) return (v / 1e6).toFixed(1).replace('.', ',') + ' млн';
+    if (a >= 1e3) return (v / 1e3).toFixed(a >= 1e4 ? 0 : 1).replace('.', ',') + ' тыс';
+    if (a >= 1) return v.toFixed(a >= 100 ? 0 : 1);
+    if (a >= 0.01) return v.toFixed(2);
+    return v.toFixed(4);
+  };
+
+  function niceStep(range, target) {
+    const raw = Math.abs(range) / Math.max(target, 1);
+    if (!isFinite(raw) || raw <= 0) return 1;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const norm = raw / mag;
+    const step = norm <= 1 ? 1 : (norm <= 2 ? 2 : (norm <= 5 ? 5 : 10));
+    return step * mag;
+  }
+
+  /* ======================= colormap (matplotlib coolwarm) ======================= */
+  const CW = [[59, 76, 192], [141, 176, 254], [221, 221, 221], [244, 173, 136], [180, 4, 38]];
+  function coolwarm(t) {
+    t = clamp(t, 0, 1);
+    const x = t * (CW.length - 1);
+    const i = Math.min(Math.floor(x), CW.length - 2);
+    const f = x - i;
+    const a = CW[i], b = CW[i + 1];
+    return 'rgb(' +
+      Math.round(a[0] + (b[0] - a[0]) * f) + ',' +
+      Math.round(a[1] + (b[1] - a[1]) * f) + ',' +
+      Math.round(a[2] + (b[2] - a[2]) * f) + ')';
+  }
+
+  /* ======================= math ======================= */
+  function solveLinear(A, b) {
+    const n = b.length;
+    const M = A.map((row, i) => row.concat([b[i]]));
+    for (let c = 0; c < n; c++) {
+      let piv = c;
+      for (let r = c + 1; r < n; r++) {
+        if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+      }
+      if (Math.abs(M[piv][c]) < 1e-14) continue;
+      const tmp = M[c]; M[c] = M[piv]; M[piv] = tmp;
+      for (let r = 0; r < n; r++) {
+        if (r === c) continue;
+        const f = M[r][c] / M[c][c];
+        if (!f) continue;
+        for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+      }
+    }
+    return M.map((row, i) => (Math.abs(row[i]) < 1e-14 ? 0 : row[i] / row[n]));
+  }
+
+  function polyfit(xs, ys, deg) {
+    const m = deg + 1;
+    const A = [];
+    for (let i = 0; i < m; i++) A.push(new Array(m).fill(0));
+    const b = new Array(m).fill(0);
+    for (let i = 0; i < xs.length; i++) {
+      const x = xs[i], y = ys[i];
+      const pw = [1];
+      for (let k = 1; k < m; k++) pw.push(pw[k - 1] * x);
+      for (let r = 0; r < m; r++) {
+        b[r] += pw[r] * y;
+        for (let c = 0; c < m; c++) A[r][c] += pw[r] * pw[c];
+      }
+    }
+    for (let r = 0; r < m; r++) A[r][r] += 1e-9 * Math.max(1, xs.length);
+    return solveLinear(A, b);
+  }
+
+  function computeVolatility(pts) {
+    const rets = [];
+    for (let i = 1; i < pts.length; i++) {
+      const dt = pts[i].t - pts[i - 1].t;
+      if (dt > 0 && pts[i].p > 0 && pts[i - 1].p > 0) {
+        rets.push(Math.log(pts[i].p / pts[i - 1].p) / dt);
+      }
+    }
+    if (rets.length === 0) return NaN;
+    if (rets.length === 1) return Math.abs(rets[0]) * 0.6 + 0.005;
+    const mean = rets.reduce((a, v) => a + v, 0) / rets.length;
+    const varc = rets.reduce((s, v) => s + (v - mean) * (v - mean), 0) / (rets.length - 1);
+    return Math.sqrt(varc);
+  }
+
+  function buildModel(pts, deg, horizon) {
+    const tmin = pts[0].t;
+    const tlast = pts[pts.length - 1].t;
+    const tmax = tlast + horizon;
+    const tRef = (tmin + tlast) / 2;
+    const tScale = Math.max((tlast - tmin) / 2, 1e-6);
+
+    const us = pts.map(p => (p.t - tRef) / tScale);
+    const ys = pts.map(p => Math.log(p.p));
+    const coef = polyfit(us, ys, deg);
+
+    const polyU = u => {
+      let s = 0, p = 1;
+      for (let k = 0; k < coef.length; k++) { s += coef[k] * p; p *= u; }
+      return s;
+    };
+    const U = t => (t - tRef) / tScale;
+    const lpLast = polyU(U(tlast));
+
+    const trend = t => {
+      let lp = polyU(U(t));
+      if (t > tlast) lp = clamp(lp, lpLast - 2.5, lpLast + 2.5);
+      return Math.exp(lp);
+    };
+
+    let sigma = computeVolatility(pts);
+    if (!isFinite(sigma)) sigma = 0.02;
+    sigma = clamp(sigma, 0.002, 0.12);
+
+    return { pts, deg, horizon, tmin, tlast, tmax, tRef, tScale, coef, polyU, trend, sigma, lpLast };
+  }
+
+  /* ======================= data ======================= */
+  function parseData() {
+    const rows = Array.prototype.slice.call(rowsEl.querySelectorAll('.row'));
+    const pts = [];
+    rows.forEach(r => {
+      const t = parseFloat(r.querySelector('.t').value);
+      const p = parseFloat(r.querySelector('.p').value);
+      if (isFinite(t) && isFinite(p) && p > 0) pts.push({ t: t, p: p });
+    });
+    pts.sort((a, b) => a.t - b.t);
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      if (out.length && Math.abs(out[out.length - 1].t - pts[i].t) < 1e-9) out[out.length - 1] = pts[i];
+      else out.push(pts[i]);
+    }
+    return out;
+  }
+
+  /* ======================= canvas ======================= */
+  function fitCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = cv.getBoundingClientRect();
+    const w = Math.max(320, Math.round(rect.width));
+    const h = Math.max(220, Math.round(rect.height));
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx: ctx, w: w, h: h };
+  }
+
+  function emptyMessage(ctx, w, h, msg) {
+    ctx.fillStyle = '#0f1626';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#6b7b99';
+    ctx.font = '14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(msg, w / 2, h / 2);
+  }
+
+  const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+  /* ======================= 3D surface ======================= */
+  function draw3D(M) {
+    const c = fitCanvas(cv3d);
+    const ctx = c.ctx, w = c.w, h = c.h;
+    if (!M) { emptyMessage(ctx, w, h, 'Введите минимум две точки'); return; }
+
+    const fsTick = (w < 460 ? 12 : 11) + 'px ' + FONT;
+    const fsTitle = (w < 460 ? 13 : 12) + 'px ' + FONT;
+    const nt = 30, nv = 14;
+    const tA = M.tmin, tB = M.tmax;
+    const vMax = 2 * M.sigma;
+
+    const ts = [], vs = [];
+    for (let i = 0; i <= nt; i++) ts.push(tA + (tB - tA) * i / nt);
+    for (let j = 0; j <= nv; j++) vs.push(vMax * j / nv);
+
+    // z = прогноз цены при заданной изменчивости v
+    const zs = [];
+    for (let i = 0; i <= nt; i++) {
+      const base = M.trend(ts[i]);
+      const s = Math.sqrt(Math.max(ts[i] - M.tlast, 0));
+      const row = [];
+      for (let j = 0; j <= nv; j++) row.push(base * Math.exp(1.96 * (vs[j] - M.sigma) * s));
+      zs.push(row);
+    }
+
+    let zmin = Infinity, zmax = -Infinity;
+    for (let i = 0; i <= nt; i++) for (let j = 0; j <= nv; j++) {
+      if (zs[i][j] < zmin) zmin = zs[i][j];
+      if (zs[i][j] > zmax) zmax = zs[i][j];
+    }
+    if (!isFinite(zmin) || !isFinite(zmax)) { emptyMessage(ctx, w, h, 'Недостаточно данных'); return; }
+    if (zmax <= zmin) zmax = zmin + Math.abs(zmin) * 0.1 + 1;
+
+    const sp = zmax - zmin;
+    zmin -= sp * 0.03;
+    zmax += sp * 0.03;
+    const zBase = zmin - 0.40 * (zmax - zmin);
+
+    const tn = t => (t - tA) / ((tB - tA) || 1) * 2 - 1;
+    const vn = v => v / vMax * 2 - 1;
+    const zn = z => (z - zBase) / (zmax - zBase);
+    const cn = z => clamp((z - zmin) / (zmax - zmin), 0, 1);
+
+    const az = state.azim, el = state.elev;
+    const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el);
+    const AX = 1.0, AY = 0.70, AZ = 0.85;
+
+    const raw = (x, y, z) => {
+      const X = x * AX * ca - y * AY * sa;
+      const Y = x * AX * sa + y * AY * ca;
+      const Z = z * AZ;
+      return { X: X, Y: Y, Z: Z };
+    };
+
+    // auto-fit: считаем габариты коробки и вписываем в канвас
+    let mnX = Infinity, mxX = -Infinity, mnY = Infinity, mxY = -Infinity;
+    for (let ix = -1; ix <= 1; ix += 2) for (let iy = -1; iy <= 1; iy += 2) for (let iz = 0; iz <= 1; iz++) {
+      const r = raw(ix, iy, iz);
+      const sx = r.X, sy = r.Z * ce + r.Y * se;
+      if (sx < mnX) mnX = sx;
+      if (sx > mxX) mxX = sx;
+      if (sy < mnY) mnY = sy;
+      if (sy > mxY) mxY = sy;
+    }
+    const areaL = 8, areaT = 14;
+    const availW = Math.max(120, w - 78 - areaL);
+    const availH = Math.max(120, h - 34 - areaT);
+    const S = Math.min(availW / (mxX - mnX), availH / (mxY - mnY)) * 0.94;
+    const cx = areaL + availW / 2 - (mnX + mxX) / 2 * S;
+    const cy = areaT + availH / 2 + (mnY + mxY) / 2 * S;
+
+    const P = (x, y, z) => {
+      const r = raw(x, y, z);
+      return {
+        x: cx + r.X * S,
+        y: cy - (r.Z * ce + r.Y * se) * S,
+        d: r.Y * ce - r.Z * se
+      };
+    };
+
+    const gs = [], gb = [];
+    for (let i = 0; i <= nt; i++) {
+      const rs = [], rb = [];
+      for (let j = 0; j <= nv; j++) {
+        rs.push(P(tn(ts[i]), vn(vs[j]), zn(zs[i][j])));
+        rb.push(P(tn(ts[i]), vn(vs[j]), 0));
+      }
+      gs.push(rs);
+      gb.push(rb);
+    }
+
+    const quads = [];
+    for (let i = 0; i < nt; i++) {
+      for (let j = 0; j < nv; j++) {
+        const zAvg = (zs[i][j] + zs[i + 1][j] + zs[i + 1][j + 1] + zs[i][j + 1]) / 4;
+        const col = coolwarm(cn(zAvg));
+
+        const s = [gs[i][j], gs[i + 1][j], gs[i + 1][j + 1], gs[i][j + 1]];
+        quads.push({
+          p: s,
+          d: (s[0].d + s[1].d + s[2].d + s[3].d) / 4,
+          c: col
+        });
+
+        const b = [gb[i][j], gb[i + 1][j], gb[i + 1][j + 1], gb[i][j + 1]];
+        quads.push({
+          p: b,
+          d: (b[0].d + b[1].d + b[2].d + b[3].d) / 4,
+          c: col
+        });
+      }
+    }
+    quads.sort((a, b) => b.d - a.d);
+
+    ctx.fillStyle = '#0f1626';
+    ctx.fillRect(0, 0, w, h);
+
+    for (let k = 0; k < quads.length; k++) {
+      const q = quads[k];
+      ctx.beginPath();
+      ctx.moveTo(q.p[0].x, q.p[0].y);
+      ctx.lineTo(q.p[1].x, q.p[1].y);
+      ctx.lineTo(q.p[2].x, q.p[2].y);
+      ctx.lineTo(q.p[3].x, q.p[3].y);
+      ctx.closePath();
+      ctx.fillStyle = q.c;
+      ctx.fill();
+      ctx.strokeStyle = q.c;
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+
+    // центральный сценарий на поверхности (v = sigma)
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    for (let i = 0; i <= nt; i++) {
+      const p = P(tn(ts[i]), vn(M.sigma), zn(M.trend(ts[i])));
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.restore();
+
+    // рамка основания и вертикальная ось
+    const frame = [[tA, 0], [tB, 0], [tB, vMax], [tA, vMax]].map(function (a) {
+      return P(tn(a[0]), vn(a[1]), 0);
+    });
+    ctx.beginPath();
+    for (let i = 0; i < frame.length; i++) {
+      if (i === 0) ctx.moveTo(frame[i].x, frame[i].y); else ctx.lineTo(frame[i].x, frame[i].y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = '#3a4a6a';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    const z0 = P(tn(tA), vn(0), 0), z1 = P(tn(tA), vn(0), 1);
+    ctx.beginPath(); ctx.moveTo(z0.x, z0.y); ctx.lineTo(z1.x, z1.y); ctx.stroke();
+
+    ctx.font = fsTick;
+    ctx.fillStyle = '#8b9ab5';
+
+    // --- ticks: время ---
+    const tStep = niceStep(tB - tA, 6);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let t = Math.ceil(tA / tStep) * tStep; t <= tB + 1e-9; t += tStep) {
+      const p1 = P(tn(t), vn(0), 0);
+      const p2 = P(tn(t), vn(-0.10 * vMax), 0);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+      ctx.strokeStyle = '#3a4a6a'; ctx.stroke();
+      ctx.fillText(fmtNum(t), p2.x + (p2.x - p1.x) * 0.5, p2.y + (p2.y - p1.y) * 0.5);
+    }
+
+    // --- ticks: изменчивость ---
+    const yTicks = [
+      [0, '0%'],
+      [M.sigma, (M.sigma * 100).toFixed(1) + '%'],
+      [vMax, (vMax * 100).toFixed(1) + '%']
+    ];
+    ctx.textAlign = 'right';
+    for (let i = 0; i < yTicks.length; i++) {
+      const v = yTicks[i][0], lab = yTicks[i][1];
+      const p1 = P(tn(tA), vn(v), 0);
+      const p2 = P(tn(tA - 0.08 * (tB - tA)), vn(v), 0);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+      ctx.strokeStyle = '#3a4a6a'; ctx.stroke();
+      ctx.fillText(lab, p2.x + (p2.x - p1.x) * 0.45 - 4, p2.y + (p2.y - p1.y) * 0.45);
+    }
+
+    // --- ticks: цена ---
+    for (let k = 0; k <= 3; k++) {
+      const z = zmin + (zmax - zmin) * k / 3;
+      const p1 = P(tn(tA), vn(0), zn(z));
+      const p2 = P(tn(tA), vn(-0.10 * vMax), zn(z));
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+      ctx.strokeStyle = '#3a4a6a'; ctx.stroke();
+      ctx.fillText(fmtCompact(z), p2.x - 6, p2.y);
+    }
+
+    // --- названия осей ---
+    ctx.fillStyle = '#a9b7d0';
+    ctx.font = fsTitle;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    (function () {
+      const pm = P(tn((tA + tB) / 2), vn(0), 0);
+      const po = P(tn((tA + tB) / 2), vn(vMax), 0);
+      let dx = pm.x - po.x, dy = pm.y - po.y;
+      const len = Math.hypot(dx, dy) || 1;
+      ctx.fillText('Время, дни', pm.x + dx / len * 30, pm.y + dy / len * 30);
+    })();
+
+    (function () {
+      const pm = P(tn(tA), vn(vMax / 2), 0);
+      const po = P(tn(tB), vn(vMax / 2), 0);
+      let dx = pm.x - po.x, dy = pm.y - po.y;
+      const len = Math.hypot(dx, dy) || 1;
+      ctx.fillText('Изменчивость, % в день', pm.x + dx / len * 48, pm.y + dy / len * 48);
+    })();
+
+    (function () {
+      const pt = P(tn(tA), vn(0), 1);
+      ctx.fillText('Цена, ₽', pt.x - 6, pt.y - 16);
+    })();
+
+    // --- цветовая шкала ---
+    const cbW = 12, cbX = w - 58, cbTop = 42, cbBot = h - 42;
+    const grad = ctx.createLinearGradient(0, cbTop, 0, cbBot);
+    for (let i = 0; i <= 12; i++) grad.addColorStop(i / 12, coolwarm(1 - i / 12));
+    ctx.fillStyle = grad;
+    ctx.fillRect(cbX, cbTop, cbW, cbBot - cbTop);
+    ctx.strokeStyle = '#3a4a6a';
+    ctx.strokeRect(cbX + 0.5, cbTop + 0.5, cbW - 1, cbBot - cbTop - 1);
+
+    ctx.fillStyle = '#8b9ab5';
+    ctx.font = fsTick;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(fmtCompact(zmax), cbX + cbW + 5, cbTop);
+    ctx.fillText(fmtCompact(zmin), cbX + cbW + 5, cbBot);
+  }
+
+  /* ======================= stats ======================= */
+  function renderStats(M) {
+    const pred = M.trend(M.tmax);
+    const lo = pred * Math.exp(-1.96 * M.sigma * Math.sqrt(M.horizon));
+    const hi = pred * Math.exp(1.96 * M.sigma * Math.sqrt(M.horizon));
+    const ann = M.sigma * Math.sqrt(365) * 100;
+
+    statsEl.innerHTML =
+      '<div class="stat"><span>Изменчивость</span><b>' + (M.sigma * 100).toFixed(2) + '% в день</b>' +
+      '<i>≈ ' + ann.toFixed(0) + '% годовых · рассчитана по вашим ценам</i></div>' +
+      '<div class="stat"><span>Диапазон 95%</span><b>' + fmtPrice(lo) + ' – ' + fmtPrice(hi) + ' ₽</b></div>';
+  }
+
+  /* ======================= UI ======================= */
+  function addRow(t, p) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML =
+      '<input class="t" type="number" inputmode="numeric" step="1" placeholder="день" value="' + (t == null ? '' : t) + '">' +
+      '<input class="p" type="number" inputmode="decimal" step="any" placeholder="цена, ₽" value="' + (p == null ? '' : p) + '">' +
+      '<button class="del" type="button" title="Удалить">×</button>';
+    rowsEl.appendChild(row);
+    return row;
+  }
+
+  let timer = null;
+  function scheduleRecalc() {
+    clearTimeout(timer);
+    timer = setTimeout(recalc, 180);
+  }
+
+  function recalc() {
+    const pts = parseData();
+    const horizon = clamp(parseFloat(horEl.value) || 30, 1, 365);
+
+    if (pts.length < 2) {
+      state.model = null;
+      draw3D(null);
+      statsEl.innerHTML = '<div class="warn">Нужно минимум две точки: день и цена.</div>';
+      return;
+    }
+
+    const deg = Math.min(3, Math.max(1, pts.length - 1));
+    const M = buildModel(pts, deg, horizon);
+    state.model = M;
+    draw3D(M);
+    renderStats(M);
+  }
+
+  /* --- события --- */
+  $('addRow').addEventListener('click', function () { addRow('', ''); scheduleRecalc(); });
+  $('clearBtn').addEventListener('click', function () { rowsEl.innerHTML = ''; addRow('', ''); recalc(); });
+  $('runBtn').addEventListener('click', function () { recalc(); });
+
+  rowsEl.addEventListener('input', scheduleRecalc);
+  horEl.addEventListener('input', scheduleRecalc);
+
+  rowsEl.addEventListener('click', function (e) {
+    if (e.target && e.target.classList.contains('del')) {
+      const rows = rowsEl.querySelectorAll('.row');
+      if (rows.length > 1) e.target.parentElement.remove();
+      scheduleRecalc();
+    }
+  });
+
+  /* --- вращение 3D --- */
+  let drag = null;
+  cv3d.addEventListener('pointerdown', function (e) {
+    drag = { x: e.clientX, y: e.clientY, az: state.azim, el: state.elev };
+    cv3d.classList.add('dragging');
+    try { cv3d.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  cv3d.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    state.azim = drag.az + (e.clientX - drag.x) * 0.009;
+    state.elev = clamp(drag.el + (e.clientY - drag.y) * 0.006, 0.12, 1.45);
+    draw3D(state.model);
+  });
+  function endDrag() {
+    drag = null;
+    cv3d.classList.remove('dragging');
+  }
+  cv3d.addEventListener('pointerup', endDrag);
+  cv3d.addEventListener('pointercancel', endDrag);
+
+  window.addEventListener('resize', function () {
+    draw3D(state.model);
+  });
+
+  /* --- старт --- */
+  addRow('', '');
+  addRow('', '');
+  addRow('', '');
+  recalc();
+})();
+</script>
+</body>
+</html>
